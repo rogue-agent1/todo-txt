@@ -1,72 +1,56 @@
 #!/usr/bin/env python3
-"""todo_txt — Manage todo.txt format task lists."""
-import sys, os, re, argparse
-from datetime import datetime
-from pathlib import Path
+"""todo_txt - Manage tasks in todo.txt format."""
+import sys, re, os
+from datetime import date
 
-DEFAULT = Path.home() / 'todo.txt'
+FILE = os.environ.get('TODO_FILE', 'todo.txt')
 
-def load(path): return [l.rstrip('\n') for l in open(path)] if path.exists() else []
-def save(path, lines): path.write_text('\n'.join(lines) + '\n' if lines else '')
+def load():
+    if not os.path.exists(FILE): return []
+    return [l.rstrip('\n') for l in open(FILE) if l.strip()]
 
-def parse_task(line):
-    done = line.startswith('x ')
-    pri_m = re.match(r'^\(([A-Z])\) ', line[2:] if done else line)
-    pri = pri_m.group(1) if pri_m else None
-    projects = re.findall(r'\+(\S+)', line)
-    contexts = re.findall(r'@(\S+)', line)
-    return {'raw': line, 'done': done, 'priority': pri, 'projects': projects, 'contexts': contexts}
+def save(tasks):
+    with open(FILE, 'w') as f:
+        for t in tasks: f.write(t + '\n')
 
-def cmd_list(a):
-    lines = load(Path(a.file))
-    tasks = [parse_task(l) for l in lines if l.strip()]
-    if a.project: tasks = [t for t in tasks if a.project in t['projects']]
-    if a.context: tasks = [t for t in tasks if a.context in t['contexts']]
-    if not a.all: tasks = [t for t in tasks if not t['done']]
-    tasks.sort(key=lambda t: (t['done'], t['priority'] or 'Z'))
+def add(text, priority=None):
+    tasks = load()
+    today = date.today().isoformat()
+    line = f"({priority}) " if priority else ''
+    line += f"{today} {text}"
+    tasks.append(line)
+    save(tasks)
+    print(f"  Added #{len(tasks)}: {line}")
+
+def ls(context=None, project=None, priority=None):
+    tasks = load()
     for i, t in enumerate(tasks, 1):
-        icon = '✅' if t['done'] else ('🔴' if t['priority']=='A' else '🟡' if t['priority']=='B' else '⬜')
-        print(f'{i:>3}. {icon} {t["raw"]}')
-    print(f'\n{sum(1 for t in tasks if not t["done"])} pending, {sum(1 for t in tasks if t["done"])} done')
+        if t.startswith('x '): continue
+        if context and f'@{context}' not in t: continue
+        if project and f'+{project}' not in t: continue
+        if priority and not t.startswith(f'({priority})'): continue
+        print(f"  {i:3}. {t}")
 
-def cmd_add(a):
-    lines = load(Path(a.file))
-    task = ' '.join(a.text)
-    if a.priority: task = f'({a.priority.upper()}) {task}'
-    task = f'{datetime.now():%Y-%m-%d} {task}'
-    lines.append(task)
-    save(Path(a.file), lines)
-    print(f'Added: {task}')
-
-def cmd_done(a):
-    lines = load(Path(a.file))
-    idx = a.num - 1
-    active = [i for i, l in enumerate(lines) if l.strip() and not l.startswith('x ')]
-    if 0 <= idx < len(active):
-        i = active[idx]
-        lines[i] = f'x {datetime.now():%Y-%m-%d} {lines[i]}'
-        save(Path(a.file), lines)
-        print(f'Done: {lines[i]}')
-    else: print('Invalid task number')
-
-def cmd_projects(a):
-    lines = load(Path(a.file))
-    projects = set()
-    for l in lines:
-        projects.update(re.findall(r'\+(\S+)', l))
-    for p in sorted(projects): print(f'  +{p}')
+def done(num):
+    tasks = load()
+    if 1 <= num <= len(tasks):
+        if not tasks[num-1].startswith('x '):
+            tasks[num-1] = f"x {date.today().isoformat()} {tasks[num-1]}"
+        save(tasks)
+        print(f"  ✅ Done: {tasks[num-1]}")
 
 def main():
-    p = argparse.ArgumentParser(description='todo.txt manager')
-    p.add_argument('--file','-f', default=str(DEFAULT))
-    s = p.add_subparsers(dest='cmd', required=True)
-    sl = s.add_parser('list'); sl.add_argument('--all',action='store_true')
-    sl.add_argument('--project','-p'); sl.add_argument('--context','-c')
-    sl.set_defaults(func=cmd_list)
-    sa = s.add_parser('add'); sa.add_argument('text',nargs='+'); sa.add_argument('--priority','-p')
-    sa.set_defaults(func=cmd_add)
-    sd = s.add_parser('done'); sd.add_argument('num',type=int); sd.set_defaults(func=cmd_done)
-    s.add_parser('projects').set_defaults(func=cmd_projects)
-    a = p.parse_args(); a.func(a)
+    args = sys.argv[1:]
+    if not args or '-h' in args:
+        print("Usage:\n  todo_txt.py add TEXT [-p A]\n  todo_txt.py list [@ctx] [+proj]\n  todo_txt.py done N"); return
+    if args[0] == 'add':
+        p = args[args.index('-p')+1] if '-p' in args else None
+        text = ' '.join(a for a in args[1:] if a not in ('-p', p))
+        add(text, p)
+    elif args[0] in ('list','ls'):
+        ctx = next((a[1:] for a in args[1:] if a.startswith('@')), None)
+        proj = next((a[1:] for a in args[1:] if a.startswith('+')), None)
+        ls(ctx, proj)
+    elif args[0] == 'done': done(int(args[1]))
 
-if __name__=='__main__': main()
+if __name__ == '__main__': main()

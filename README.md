@@ -1,15 +1,9 @@
-# todo_txt
-
-Manage todo.txt format task lists. Priorities, projects, contexts.
-
+# todo-txt
+Manage tasks in todo.txt format. Zero dependencies.
 ## Usage
-
-```bash
-python3 todo_txt.py add "Buy groceries +home @errands" -p A
-python3 todo_txt.py list
-python3 todo_txt.py list --project home
-python3 todo_txt.py done 1
-python3 todo_txt.py projects
 ```
-
-## Zero dependencies. Single file. Python 3.8+.
+python3 todo_txt.py add "Fix bug in parser" -p A
+python3 todo_txt.py add "Read paper +research @home"
+python3 todo_txt.py list @home
+python3 todo_txt.py done 3
+```
