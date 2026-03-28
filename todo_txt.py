@@ -1,51 +1,28 @@
 #!/usr/bin/env python3
-"""todo.txt format task manager."""
+"""Todo.txt CLI — add, list, done, filter, prioritize."""
 import sys, os, re
 from datetime import date
-
-FILE = os.environ.get('TODO_FILE', 'todo.txt')
-
-def load():
-    if not os.path.exists(FILE): return []
-    return [l.rstrip('\n') for l in open(FILE) if l.strip()]
-
-def save(tasks): open(FILE, 'w').write('\n'.join(tasks) + '\n')
-
-def add(text):
-    tasks = load()
-    tasks.append(f"{date.today()} {text}")
-    save(tasks)
-    print(f"Added #{len(tasks)}: {text}")
-
-def ls(filter_str=None):
-    tasks = load()
-    for i, t in enumerate(tasks, 1):
-        if filter_str and filter_str.lower() not in t.lower(): continue
-        status = '✓' if t.startswith('x ') else ' '
-        print(f"  [{status}] {i:3d}. {t}")
-    print(f"\n{len(tasks)} total tasks")
-
-def done(n):
-    tasks = load()
-    if not tasks[n-1].startswith('x '):
-        tasks[n-1] = f"x {date.today()} {tasks[n-1]}"
-    save(tasks)
-    print(f"Completed #{n}")
-
-def pri(n, p):
-    tasks = load()
-    tasks[n-1] = re.sub(r'^\([A-Z]\) ', '', tasks[n-1])
-    tasks[n-1] = f"({p.upper()}) {tasks[n-1]}"
-    save(tasks)
-    print(f"Set #{n} priority ({p.upper()})")
-
-if __name__ == '__main__':
-    if len(sys.argv) < 2: ls(); sys.exit(0)
-    cmd = sys.argv[1]
-    if cmd == 'add': add(' '.join(sys.argv[2:]))
-    elif cmd == 'ls': ls(sys.argv[2] if len(sys.argv) > 2 else None)
-    elif cmd == 'done': done(int(sys.argv[2]))
-    elif cmd == 'pri': pri(int(sys.argv[2]), sys.argv[3])
-    elif cmd == 'rm':
-        tasks = load(); tasks.pop(int(sys.argv[2])-1); save(tasks); print("Removed.")
-    else: print(f"Unknown: {cmd}. Commands: add, ls, done, pri, rm")
+FILE = os.path.expanduser("~/.todo.txt")
+def load(): return open(FILE).read().splitlines() if os.path.exists(FILE) else []
+def save(items):
+    with open(FILE, "w") as f: f.write("\n".join(items) + "\n")
+def cli():
+    if len(sys.argv) < 2: print("Usage: todo_txt add|list|done|pri TEXT"); sys.exit(1)
+    cmd = sys.argv[1]; items = load()
+    if cmd == "add":
+        text = " ".join(sys.argv[2:]); items.append(f"{date.today()} {text}")
+        save(items); print(f"  Added #{len(items)}: {text}")
+    elif cmd == "list":
+        filt = sys.argv[2].lower() if len(sys.argv) > 2 else ""
+        for i, item in enumerate(items, 1):
+            if item.startswith("x "): continue
+            if filt and filt not in item.lower(): continue
+            print(f"  {i:>3}. {item}")
+    elif cmd == "done":
+        idx = int(sys.argv[2]) - 1
+        if 0 <= idx < len(items): items[idx] = f"x {date.today()} {items[idx]}"; save(items); print(f"  Done: {items[idx]}")
+    elif cmd == "pri":
+        idx = int(sys.argv[2]) - 1; pri = sys.argv[3].upper()
+        if 0 <= idx < len(items): items[idx] = f"({pri}) {items[idx]}"; save(items); print(f"  Prioritized: {items[idx]}")
+    elif cmd == "count": active = sum(1 for i in items if not i.startswith("x ")); print(f"  {active} active / {len(items)} total")
+if __name__ == "__main__": cli()

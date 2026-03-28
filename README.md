@@ -1,9 +1,13 @@
-# todo-txt
-todo.txt format task manager. Zero dependencies.
+# todo_txt
+
+Todo.txt manager — add, list, complete, filter by priority
+
 ## Usage
+
 ```bash
-python3 todo_txt.py add "Buy groceries @errands +home"
-python3 todo_txt.py ls
-python3 todo_txt.py done 1
-python3 todo_txt.py pri 2 A
+python3 todo_txt.py --help
 ```
+
+## License
+
+MIT
